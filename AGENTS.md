@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Cart pricing, free-delivery threshold and Telegram order text live in src/lib/cart.ts (tested in src/test/cart.test.ts) — single source for prices.
+- Orders are sent via a t.me link with prefilled text; there is no backend.

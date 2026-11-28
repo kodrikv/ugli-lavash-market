@@ -1,23 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Shop } from "@/components/Shop";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Угли & Лаваш — шаурма на углях с доставкой" },
+      { name: "description", content: "Шаурма на углях, авторская шаурма, комбо и закуски. Доставка ~40 минут, бесплатно от 700 ₽." },
+      { property: "og:title", content: "Угли & Лаваш — шаурма на углях" },
+      { property: "og:description", content: "Доставка и самовывоз. Бесплатно от 700 ₽." },
+    ],
+  }),
+  component: Shop,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}
