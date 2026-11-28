@@ -31,6 +31,7 @@ export function buildOrderText(o: {
   phone: string;
   address: string;
   payment: string;
+  pickupPoint?: string;
 }) {
   const sub = subtotal(o.lines);
   const fee = deliveryFee(sub, o.mode);
@@ -44,7 +45,7 @@ export function buildOrderText(o: {
     ...rows,
     "",
     `Сумма: ${sub} ₽`,
-    o.mode === "delivery" ? `Доставка: ${fee ? `${fee} ₽` : "бесплатно"}` : "Самовывоз",
+    o.mode === "delivery" ? `Доставка: ${fee ? `${fee} ₽` : "бесплатно"}` : `Самовывоз${o.pickupPoint ? `: ${o.pickupPoint}` : ""}`,
     `Итого: ${sub + fee} ₽`,
     "",
     `Имя: ${o.name}`,

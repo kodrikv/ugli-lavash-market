@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Clock, MapPin, Minus, Plus, ShoppingBag, X, Check } from "lucide-react";
+import { Clock, MapPin, Phone, Sun, Moon, Minus, Plus, ShoppingBag, X, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { CATEGORIES, EXTRAS, MENU, type Category, type MenuItem } from "@/lib/menu";
@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 
 type Mode = "delivery" | "pickup";
 const PAYMENTS = ["Переводом при получении", "Наличными"];
+const PICKUP_POINTS = ["ул. Мангальная, 12", "ул. Мангальная, 13", "ул. Мангальная, 14"];
+const PHONE = "11111111";
 
 export function Shop() {
   const [mode, setMode] = useState<Mode>("delivery");
@@ -19,6 +21,13 @@ export function Shop() {
   const [custom, setCustom] = useState<MenuItem | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [active, setActive] = useState<Category>("Популярное");
+  const [point, setPoint] = useState(PICKUP_POINTS[0]!);
+  const [light, setLight] = useState(false);
+  useEffect(() => { setLight(localStorage.getItem("theme") === "light"); }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle("light", light);
+    localStorage.setItem("theme", light ? "light" : "dark");
+  }, [light]);
 
   const sub = subtotal(lines);
   const count = lines.reduce((s, l) => s + l.qty, 0);
@@ -49,9 +58,15 @@ export function Shop() {
             </div>
             <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
               <Clock className="h-3 w-3" /> 09:00 — 23:00
+              <a href={`tel:${PHONE}`} className="ml-2 flex items-center gap-1 hover:text-foreground"><Phone className="h-3 w-3" /> {PHONE}</a>
             </div>
           </div>
-          <CartButton className="lg:order-3" sub={sub} count={count} onClick={() => setCartOpen(true)} />
+          <div className="flex items-center gap-2 lg:order-3">
+            <button onClick={() => setLight((v) => !v)} aria-label={light ? "Тёмная тема" : "Светлая тема"} className="rounded-full border border-border bg-card p-2.5">
+              {light ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+          <CartButton sub={sub} count={count} onClick={() => setCartOpen(true)} />
+          </div>
           <div className="col-span-2 flex flex-wrap items-center gap-2 lg:col-span-1 lg:justify-center">
             <ModeToggle mode={mode} setMode={setMode} />
             {mode === "delivery" ? (
@@ -63,7 +78,7 @@ export function Shop() {
                 <span className={cn("truncate", !address && "text-muted-foreground")}>{address || "Укажите адрес"}</span>
               </button>
             ) : (
-              <span className="rounded-full border border-border bg-card px-4 py-2 text-sm text-muted-foreground">ул. Мангальная, 12</span>
+              <PointSelect point={point} setPoint={setPoint} />
             )}
             <span className="hidden rounded-full bg-secondary px-3 py-2 text-xs text-muted-foreground sm:inline">
               {mode === "delivery" ? `Бесплатно от ${FREE_DELIVERY_FROM} ₽ • ~40 мин` : "Готово через ~15 мин"}
@@ -117,9 +132,20 @@ export function Shop() {
       <Customizer item={custom} onClose={() => setCustom(null)} onAdd={(i, r, e) => { add(i, r, e); setCustom(null); }} />
       <Cart
         open={cartOpen} onOpenChange={setCartOpen} lines={lines} changeQty={changeQty}
-        mode={mode} setMode={setMode} address={address} setAddress={setAddress} clear={() => setLines([])}
+        mode={mode} setMode={setMode} address={address} setAddress={setAddress} point={point} setPoint={setPoint} clear={() => setLines([])}
       />
     </div>
+  );
+}
+
+function PointSelect({ point, setPoint }: { point: string; setPoint: (p: string) => void }) {
+  return (
+    <label className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm">
+      <MapPin className="h-4 w-4 shrink-0 text-primary" />
+      <select aria-label="Точка самовывоза" value={point} onChange={(e) => setPoint(e.target.value)} className="bg-transparent outline-hidden">
+        {PICKUP_POINTS.map((x) => <option key={x} value={x} className="bg-card text-foreground">{x}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -248,7 +274,7 @@ function Customizer({ item, onClose, onAdd }: { item: MenuItem | null; onClose: 
 
 function Cart(p: {
   open: boolean; onOpenChange: (o: boolean) => void; lines: CartLine[]; changeQty: (k: string, d: number) => void;
-  mode: Mode; setMode: (m: Mode) => void; address: string; setAddress: (a: string) => void; clear: () => void;
+  mode: Mode; setMode: (m: Mode) => void; address: string; setAddress: (a: string) => void; point: string; setPoint: (p: string) => void; clear: () => void;
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -263,7 +289,7 @@ function Cart(p: {
     if (!name.trim() || phone.replace(/\D/g, "").length < 10) return setError("Укажите имя и телефон");
     if (p.mode === "delivery" && !p.address.trim()) return setError("Укажите адрес доставки");
     setError("");
-    const text = buildOrderText({ lines: p.lines, mode: p.mode, name, phone, address: p.address, payment });
+    const text = buildOrderText({ lines: p.lines, mode: p.mode, name, phone, address: p.address, payment, pickupPoint: p.point });
     window.open(telegramUrl(text), "_blank", "noopener");
   };
 
@@ -320,6 +346,7 @@ function Cart(p: {
             {p.mode === "delivery" && (
               <input className={input} placeholder="Улица, дом, квартира" aria-label="Адрес" value={p.address} onChange={(e) => p.setAddress(e.target.value)} />
             )}
+            {p.mode === "pickup" && <PointSelect point={p.point} setPoint={p.setPoint} />}
             <div className="grid grid-cols-2 gap-2">
               {PAYMENTS.map((m) => (
                 <button type="button" key={m} onClick={() => setPayment(m)}

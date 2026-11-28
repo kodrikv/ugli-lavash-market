@@ -110,6 +110,24 @@
   --sidebar-ring: oklch(0.93 0.22 122);
 }
 
+.light {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.18 0 0);
+  --card: oklch(0.97 0 0);
+  --card-foreground: oklch(0.18 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0 0);
+  --primary-foreground: oklch(0.18 0 0);
+  --secondary: oklch(0.94 0 0);
+  --secondary-foreground: oklch(0.18 0 0);
+  --muted: oklch(0.94 0 0);
+  --muted-foreground: oklch(0.45 0 0);
+  --accent: oklch(0.94 0 0);
+  --accent-foreground: oklch(0.18 0 0);
+  --border: oklch(0.88 0 0);
+  --input: oklch(0.88 0 0);
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
@@ -120,5 +138,9 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     color-scheme: dark;
+  }
+
+  .light body {
+    color-scheme: light;
   }
 }
