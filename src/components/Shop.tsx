@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Clock, MapPin, Phone, Sun, Moon, Minus, Plus, ShoppingBag, X, Check } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { Clock, MapPin, Sun, Moon, Minus, Plus, ShoppingBag, X, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { CATEGORIES, EXTRAS, MENU, type Category, type MenuItem } from "@/lib/menu";
+import { EXTRAS, MENU, popularItems, type Category, type MenuItem } from "@/lib/menu";
 import {
   FREE_DELIVERY_FROM, buildOrderText, deliveryFee, leftForFree, subtotal, telegramUrl, unitPrice,
   type CartLine, type Extra,
@@ -20,7 +20,6 @@ export function Shop() {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [custom, setCustom] = useState<MenuItem | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
-  const [active, setActive] = useState<Category>("Популярное");
   const [point, setPoint] = useState(PICKUP_POINTS[0]!);
   const [light, setLight] = useState(false);
   useEffect(() => { setLight(localStorage.getItem("theme") === "light"); }, []);
@@ -43,75 +42,49 @@ export function Shop() {
   const changeQty = (key: string, d: number) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty: l.qty + d } : l)).filter((l) => l.qty > 0));
 
-  const goTo = (c: Category) => {
-    setActive(c);
-    document.getElementById(`cat-${c}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const slideRef = useRef<(i: number) => void>(() => {});
+  const setSlide = (i: number, scroll = false) => {
+    slideRef.current(i);
+    if (scroll) document.getElementById("promo-banner")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  const SECTIONS: { title: string; cats: Category[] }[] = [
+    { title: "Шаурма", cats: ["Шаурма на углях", "Авторская"] },
+    { title: "Напитки", cats: ["Напитки"] },
+    { title: "Закуски", cats: ["Закуски"] },
+  ];
 
   return (
     <div className="min-h-screen bg-background pb-24 text-foreground md:pb-10">
-      <header className="border-b border-border">
-        <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-4 lg:grid-cols-[auto_1fr_auto]">
-          <div className="min-w-0">
-            <div className="font-display text-xl font-black uppercase leading-none tracking-tight sm:text-2xl">
-              Угли <span className="text-primary">&</span> Лаваш
+      <header className="mx-auto max-w-7xl px-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-4 sm:flex">
+          <div className="font-display flex shrink-0 flex-col justify-center whitespace-nowrap text-xl font-black uppercase leading-[0.95] tracking-tight text-foreground sm:w-28 sm:text-2xl">
+            <span>Шаурма</span><span className="text-sm sm:text-base">из тандыра</span>
+          </div>
+          <div className="hidden min-w-0 items-center gap-6 sm:ml-auto sm:flex">
+            <div className="leading-tight">
+              <div className="text-sm font-bold">Доставка шаурмы на углях</div>
+              <div className="flex items-center gap-1 text-xs text-primary"><Clock className="h-3 w-3" />Работаем с 09:00 до 23:00</div>
             </div>
-            <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="h-3 w-3" /> 09:00 — 23:00
-              <a href={`tel:${PHONE}`} className="ml-2 flex items-center gap-1 hover:text-foreground"><Phone className="h-3 w-3" /> {PHONE}</a>
-            </div>
+            <div className="flex items-center gap-1 text-sm font-semibold"><MapPin className="h-4 w-4 text-primary" />{PICKUP_POINTS[0]}</div>
           </div>
-          <div className="flex items-center gap-2 lg:order-3">
-            <button onClick={() => setLight((v) => !v)} aria-label={light ? "Тёмная тема" : "Светлая тема"} className="rounded-full border border-border bg-card p-2.5">
-              {light ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-            </button>
-          <CartButton sub={sub} count={count} onClick={() => setCartOpen(true)} />
-          </div>
-          <div className="col-span-2 flex flex-wrap items-center gap-2 lg:col-span-1 lg:justify-center">
-            <ModeToggle mode={mode} setMode={setMode} />
-            {mode === "delivery" ? (
-              <button
-                onClick={() => setCartOpen(true)}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-left text-sm sm:flex-none"
-              >
-                <MapPin className="h-4 w-4 shrink-0 text-primary" />
-                <span className={cn("truncate", !address && "text-muted-foreground")}>{address || "Укажите адрес"}</span>
-              </button>
-            ) : (
-              <PointSelect point={point} setPoint={setPoint} />
-            )}
-            <span className="hidden rounded-full bg-secondary px-3 py-2 text-xs text-muted-foreground sm:inline">
-              {mode === "delivery" ? `Бесплатно от ${FREE_DELIVERY_FROM} ₽ • ~40 мин` : "Готово через ~15 мин"}
-            </span>
-          </div>
+          <button onClick={() => setLight((v) => !v)} aria-label={light ? "Тёмная тема" : "Светлая тема"} className="shrink-0 rounded-full border border-border bg-card p-2">
+            {light ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+          <CartButton sub={sub} count={count} onClick={() => setCartOpen(true)} className="hidden sm:flex" />
         </div>
       </header>
 
-      <nav className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none]">
-          {CATEGORIES.map((c) => (
-            <button
-              key={c}
-              onClick={() => goTo(c)}
-              className={cn(
-                "shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
-                active === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-muted-foreground",
-              )}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      </nav>
+      <PromoBanner onAdd={(m) => add(m)} slideRef={slideRef} />
 
       <main className="mx-auto max-w-7xl px-4">
-        {CATEGORIES.map((c) => {
-          const items = c === "Популярное" ? MENU.filter((m) => m.popular) : MENU.filter((m) => m.category === c);
+        {SECTIONS.map((sec) => {
+          const items = MENU.filter((m) => sec.cats.includes(m.category));
           if (!items.length) return null;
           return (
-            <section key={c} id={`cat-${c}`} className="scroll-mt-20 pt-8">
-              <h2 className="font-display mb-4 text-2xl font-black uppercase tracking-tight sm:text-3xl">{c}</h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <section key={sec.title} id={`sec-${sec.title}`} className="scroll-mt-4 pt-10">
+              <h2 className="font-display mb-5 text-3xl font-black uppercase tracking-tight sm:text-4xl">{sec.title}</h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 {items.map((m) => (
                   <ItemCard key={m.id} item={m} onAdd={() => add(m)} onCustom={() => setCustom(m)} />
                 ))}
@@ -135,6 +108,77 @@ export function Shop() {
         mode={mode} setMode={setMode} address={address} setAddress={setAddress} point={point} setPoint={setPoint} clear={() => setLines([])}
       />
     </div>
+  );
+}
+
+const PROMOS = [
+  { title: "2 шаурмы — скидка 20%", text: "При заказе двух любых шаурм", itemIdx: 0 },
+  { title: "Комбо дня", text: "Шаурма + картошка + напиток", itemIdx: 1 },
+  { title: "Сырный соус в подарок", text: "К каждому заказу от 1000 ₽", itemIdx: 2 },
+  { title: "Самовывоз −10%", text: "Заберите заказ сами и сэкономьте", itemIdx: 3 },
+];
+
+function PromoBanner({ onAdd, slideRef }: { onAdd: (m: MenuItem) => void; slideRef: MutableRefObject<(i: number) => void> }) {
+  const items = popularItems().slice(0, 4);
+  const [slide, setSlide] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => { setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => setSlide((s) => (s + 1) % 2), 10000);
+    return () => clearInterval(id);
+  }, [playing, slide]);
+  slideRef.current = setSlide;
+  const card = "flex min-w-0 flex-col gap-3 rounded-2xl bg-background p-3";
+  return (
+    <section id="promo-banner" aria-label="Часто заказывают и акции" className="mx-auto max-w-7xl scroll-mt-4 px-4">
+      <div className="relative overflow-hidden rounded-3xl bg-card p-5 sm:min-h-[26rem] sm:p-8">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="font-display text-2xl font-black uppercase tracking-tight sm:text-4xl">{slide === 0 ? "Часто заказывают" : "Акции"}</h2>
+          <button type="button" onClick={() => setPlaying((p) => !p)} className="shrink-0 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
+            {playing ? "Пауза" : "Листать"}
+          </button>
+        </div>
+        <div key={slide} className="mt-4 grid animate-in fade-in grid-cols-2 gap-4 duration-700 lg:grid-cols-4">
+          {slide === 0
+            ? items.map((m) => <PopularCard key={m.id} item={m} onAdd={() => onAdd(m)} />)
+            : PROMOS.map((p) => (
+                <article key={p.title} className={card}>
+                  <img src={(MENU[p.itemIdx] ?? MENU[0])?.img} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
+                  <div className="min-w-0">
+                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">Акция</span>
+                    <h3 className="mt-1 text-sm font-bold leading-tight">{p.title}</h3>
+                    <p className="text-xs text-muted-foreground">{p.text}</p>
+                  </div>
+                </article>
+              ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PopularCard({ item, onAdd }: { item: MenuItem; onAdd: () => void }) {
+  const [added, setAdded] = useState(false);
+  const t = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(t.current), []);
+  return (
+    <article className="flex min-w-0 flex-col gap-3 rounded-2xl bg-background p-3">
+      <img src={item.img} alt={item.name} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="self-start rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">Хит</span>
+        <h3 className="truncate text-sm font-bold leading-tight">{item.name}</h3>
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-display text-sm font-black">{item.price} ₽</span>
+          <button
+            onClick={() => { onAdd(); setAdded(true); clearTimeout(t.current); t.current = setTimeout(() => setAdded(false), 1200); }}
+            className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground transition-transform active:scale-95"
+          >
+            {added ? "Добавлено" : "+ В корзину"}
+          </button>
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -180,26 +224,26 @@ function ItemCard({ item, onAdd, onCustom }: { item: MenuItem; onAdd: () => void
   const t = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(t.current), []);
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
-      <button onClick={item.customizable ? onCustom : undefined} className="aspect-[4/3] overflow-hidden bg-muted" aria-label={item.name}>
+    <article className="group flex flex-col overflow-hidden rounded-3xl bg-card">
+      <button onClick={item.customizable ? onCustom : undefined} className="aspect-square overflow-hidden bg-muted" aria-label={item.name}>
         <img src={item.img} alt={item.name} loading="lazy" width={640} height={480} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
       </button>
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="text-lg font-bold leading-tight">{item.name}</h3>
+          <h3 className="text-sm font-bold leading-tight">{item.name}</h3>
           {item.weight && <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{item.weight}</span>}
         </div>
-        <p className="mt-2 flex-1 text-sm leading-snug text-muted-foreground">{item.desc}</p>
+        <p className="mt-1 flex-1 text-xs leading-snug text-muted-foreground">{item.desc}</p>
         {item.customizable && (
           <button onClick={onCustom} className="mt-3 self-start text-sm text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">
             Изменить состав
           </button>
         )}
         <div className="mt-4 flex items-center justify-between gap-2">
-          <span className="font-display text-xl font-black">{item.price} ₽</span>
+          <span className="font-display text-base font-black">{item.price} ₽</span>
           <button
             onClick={() => { onAdd(); setAdded(true); clearTimeout(t.current); t.current = setTimeout(() => setAdded(false), 1200); }}
-            className="flex items-center gap-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition-transform active:scale-95"
+            className="flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground transition-transform active:scale-95"
           >
             {added ? <><Check className="h-4 w-4" /> Добавлено</> : <><Plus className="h-4 w-4" /> В корзину</>}
           </button>
