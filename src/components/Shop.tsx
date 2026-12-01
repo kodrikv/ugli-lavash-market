@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { Clock, MapPin, Sun, Moon, Minus, Plus, ShoppingBag, X, Check } from "lucide-react";
+import { Clock, MapPin, Sun, Moon, Minus, Plus, ShoppingBag, X, Check, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import useEmblaCarousel from "embla-carousel-react";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { EXTRAS, MENU, popularItems, type Category, type MenuItem } from "@/lib/menu";
@@ -122,36 +124,67 @@ function PromoBanner({ onAdd, slideRef }: { onAdd: (m: MenuItem) => void; slideR
   const items = popularItems().slice(0, 4);
   const [slide, setSlide] = useState(0);
   const [playing, setPlaying] = useState(false);
-  useEffect(() => { setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, []);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [viewportRef, carousel] = useEmblaCarousel({ loop: true, direction: "rtl", duration: reducedMotion ? 0 : 45 });
   useEffect(() => {
-    if (!playing) return;
-    const id = setInterval(() => setSlide((s) => (s + 1) % 2), 10000);
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => { setReducedMotion(media.matches); setPlaying(!media.matches); };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  useEffect(() => {
+    if (!carousel) return;
+    const sync = () => setSlide(carousel.selectedScrollSnap());
+    slideRef.current = (i) => carousel.scrollTo(i);
+    sync();
+    carousel.on("select", sync);
+    return () => { carousel.off("select", sync); slideRef.current = () => {}; };
+  }, [carousel, slideRef]);
+  useEffect(() => {
+    if (!playing || !carousel) return;
+    const id = setInterval(() => carousel.scrollNext(), 10000);
     return () => clearInterval(id);
-  }, [playing, slide]);
-  slideRef.current = setSlide;
-  const card = "flex min-w-0 flex-col gap-3 rounded-2xl bg-background p-3";
+  }, [playing, carousel, slide]);
   return (
-    <section id="promo-banner" aria-label="Часто заказывают и акции" className="mx-auto max-w-7xl scroll-mt-4 px-4">
-      <div className="relative overflow-hidden rounded-3xl bg-card p-5 sm:min-h-[26rem] sm:p-8">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-display text-2xl font-black uppercase tracking-tight sm:text-4xl">{slide === 0 ? "Часто заказывают" : "Акции"}</h2>
-          <button type="button" onClick={() => setPlaying((p) => !p)} className="shrink-0 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
-            {playing ? "Пауза" : "Листать"}
-          </button>
+    <section id="promo-banner" aria-label="Часто заказывают и акции" aria-roledescription="карусель" className="mx-auto max-w-7xl scroll-mt-4 px-4">
+      <div className="relative overflow-hidden rounded-3xl bg-card px-4 py-7 sm:px-8 sm:py-10 lg:px-10">
+        <div className="mb-7 flex flex-wrap items-center justify-between gap-4 sm:mb-9">
+          <h2 aria-live={playing ? "off" : "polite"} className="font-display min-w-0 text-2xl font-black uppercase sm:text-4xl">{slide === 0 ? "Часто заказывают" : "Акции"}</h2>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button type="button" variant="ghost" size="icon" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Приостановить пролистывание" : "Включить пролистывание"} title={playing ? "Приостановить пролистывание" : "Включить пролистывание"} className="mr-1 h-11 w-11 rounded-full text-muted-foreground">
+              {playing ? <Pause /> : <Play />}
+            </Button>
+            <Button type="button" variant="outline" size="icon" onClick={() => carousel?.scrollPrev()} aria-label="Предыдущий слайд" title="Предыдущий слайд" className="h-11 w-11 rounded-full"><ChevronLeft /></Button>
+            <Button type="button" size="icon" onClick={() => carousel?.scrollNext()} aria-label="Следующий слайд" title="Следующий слайд" className="h-11 w-11 rounded-full"><ChevronRight /></Button>
+          </div>
         </div>
-        <div key={slide} className="mt-4 grid animate-in fade-in grid-cols-2 gap-4 duration-700 lg:grid-cols-4">
-          {slide === 0
-            ? items.map((m) => <PopularCard key={m.id} item={m} onAdd={() => onAdd(m)} />)
-            : PROMOS.map((p) => (
-                <article key={p.title} className={card}>
-                  <img src={(MENU[p.itemIdx] ?? MENU[0])?.img} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
-                  <div className="min-w-0">
-                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase text-primary">Акция</span>
-                    <h3 className="mt-1 text-sm font-bold leading-tight">{p.title}</h3>
-                    <p className="text-xs text-muted-foreground">{p.text}</p>
-                  </div>
-                </article>
-              ))}
+        <div ref={viewportRef} dir="rtl" className="overflow-hidden">
+          <div className="flex touch-pan-y">
+            {[0, 1].map((page) => (
+              <div key={page} dir="ltr" role="group" aria-roledescription="слайд" aria-label={page === 0 ? "Часто заказывают" : "Акции"} aria-hidden={slide !== page} inert={slide !== page} className="grid min-w-0 flex-[0_0_100%] grid-cols-2 gap-4 px-1 sm:gap-6 lg:min-h-[23rem] lg:grid-cols-4">
+                {page === 0
+                  ? items.map((m) => <PopularCard key={m.id} item={m} onAdd={() => onAdd(m)} />)
+                  : PROMOS.map((p) => (
+                    <article key={p.title} className="flex min-w-0 flex-col gap-4">
+                      <img src={(MENU[p.itemIdx] ?? MENU[0])?.img} alt="" loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+                      <div className="min-w-0">
+                        <span className="rounded-full bg-primary/15 px-2 py-1 text-[10px] font-bold uppercase text-primary">Акция</span>
+                        <h3 className="mt-3 text-base font-bold leading-snug sm:text-lg">{p.title}</h3>
+                        <p className="mt-2 text-sm text-muted-foreground">{p.text}</p>
+                      </div>
+                    </article>
+                  ))}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="mt-7 flex justify-center gap-2" aria-label="Выбор слайда">
+          {[0, 1].map((page) => (
+            <Button key={page} type="button" variant="ghost" size="icon" aria-label={page === 0 ? "Показать часто заказываемые блюда" : "Показать акции"} aria-pressed={slide === page} onClick={() => carousel?.scrollTo(page)} className="h-6 w-10 rounded-full">
+              <span className={cn("h-1.5 w-7 rounded-full transition-colors", slide === page ? "bg-primary" : "bg-border")} />
+            </Button>
+          ))}
         </div>
       </div>
     </section>
@@ -163,19 +196,19 @@ function PopularCard({ item, onAdd }: { item: MenuItem; onAdd: () => void }) {
   const t = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(t.current), []);
   return (
-    <article className="flex min-w-0 flex-col gap-3 rounded-2xl bg-background p-3">
-      <img src={item.img} alt={item.name} loading="lazy" className="aspect-[4/3] w-full rounded-xl object-cover" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <article className="flex min-w-0 flex-col gap-4">
+      <img src={item.img} alt={item.name} loading="lazy" className="aspect-square w-full rounded-lg object-cover" />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         <span className="self-start rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">Хит</span>
-        <h3 className="truncate text-sm font-bold leading-tight">{item.name}</h3>
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-display text-sm font-black">{item.price} ₽</span>
-          <button
+        <h3 className="text-base font-bold leading-snug sm:text-lg">{item.name}</h3>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+          <span className="font-display text-base font-black">{item.price} ₽</span>
+          <Button type="button" size="sm"
             onClick={() => { onAdd(); setAdded(true); clearTimeout(t.current); t.current = setTimeout(() => setAdded(false), 1200); }}
-            className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground transition-transform active:scale-95"
+            className="h-9 shrink-0 rounded-lg px-3 text-xs font-bold transition-transform active:scale-95"
           >
             {added ? "Добавлено" : "+ В корзину"}
-          </button>
+          </Button>
         </div>
       </div>
     </article>

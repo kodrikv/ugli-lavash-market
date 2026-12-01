@@ -32,3 +32,4 @@ use the editor.
 ## Project rules
 - Cart pricing, free-delivery threshold and Telegram order text live in src/lib/cart.ts (tested in src/test/cart.test.ts) — single source for prices.
 - Orders are sent via a t.me link with prefilled text; there is no backend.
+- The popular/promotions banner uses Embla with RTL movement and LTR slide content for smooth, looping rightward navigation and touch gestures.
