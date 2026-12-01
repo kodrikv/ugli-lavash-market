@@ -79,14 +79,14 @@ export function Shop() {
 
       <PromoBanner onAdd={(m) => add(m)} slideRef={slideRef} />
 
-      <main className="mx-auto max-w-7xl px-4">
+      <main className="mx-auto max-w-[1600px] px-4 sm:px-6">
         {SECTIONS.map((sec) => {
           const items = MENU.filter((m) => sec.cats.includes(m.category));
           if (!items.length) return null;
           return (
             <section key={sec.title} id={`sec-${sec.title}`} className="scroll-mt-4 pt-10">
               <h2 className="font-display mb-5 text-3xl font-black uppercase tracking-tight sm:text-4xl">{sec.title}</h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-3 xl:grid-cols-4">
                 {items.map((m) => (
                   <ItemCard key={m.id} item={m} onAdd={() => add(m)} onCustom={() => setCustom(m)} />
                 ))}
@@ -257,29 +257,29 @@ function ItemCard({ item, onAdd, onCustom }: { item: MenuItem; onAdd: () => void
   const t = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(t.current), []);
   return (
-    <article className="group flex flex-col overflow-hidden rounded-3xl bg-card">
-      <button onClick={item.customizable ? onCustom : undefined} className="aspect-square overflow-hidden bg-muted" aria-label={item.name}>
+    <article className="group flex min-w-0 flex-col">
+      <Button type="button" variant="ghost" onClick={item.customizable ? onCustom : undefined} className="aspect-square h-auto w-full overflow-hidden rounded-lg bg-muted p-0" aria-label={item.name}>
         <img src={item.img} alt={item.name} loading="lazy" width={640} height={480} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-      </button>
-      <div className="flex flex-1 flex-col p-3">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-sm font-bold leading-tight">{item.name}</h3>
-          {item.weight && <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{item.weight}</span>}
+      </Button>
+      <div className="flex flex-1 flex-col pt-3 sm:pt-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h3 className="text-base font-bold leading-snug sm:text-xl">{item.name}</h3>
+          {item.weight && <span className="shrink-0 text-xs text-muted-foreground sm:text-sm">{item.weight}</span>}
         </div>
-        <p className="mt-1 flex-1 text-xs leading-snug text-muted-foreground">{item.desc}</p>
+        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-muted-foreground sm:text-base">{item.desc}</p>
         {item.customizable && (
-          <button onClick={onCustom} className="mt-3 self-start text-sm text-muted-foreground underline decoration-dotted underline-offset-4 hover:text-foreground">
+          <Button type="button" variant="link" onClick={onCustom} className="mt-2 h-auto self-start whitespace-normal p-0 text-xs text-muted-foreground decoration-dotted underline-offset-4 hover:text-foreground sm:text-sm">
             Изменить состав
-          </button>
+          </Button>
         )}
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <span className="font-display text-base font-black">{item.price} ₽</span>
-          <button
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5 sm:pt-7">
+          <span className="font-display text-lg font-black sm:text-xl">{item.price} ₽</span>
+          <Button type="button"
             onClick={() => { onAdd(); setAdded(true); clearTimeout(t.current); t.current = setTimeout(() => setAdded(false), 1200); }}
-            className="flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground transition-transform active:scale-95"
+            className="h-10 gap-1 rounded-full px-3 text-xs font-bold transition-transform active:scale-95 sm:h-11 sm:px-5 sm:text-sm"
           >
             {added ? <><Check className="h-4 w-4" /> Добавлено</> : <><Plus className="h-4 w-4" /> В корзину</>}
-          </button>
+          </Button>
         </div>
       </div>
     </article>
